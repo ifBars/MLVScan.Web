@@ -18,6 +18,8 @@ export default function AutomatedReportingContent() {
 
     <p>When a private upload succeeds and both sharing choices remain enabled, the loader sends its random submission reference, original verdict, completeness status and component versions to PostHog. This links the event to the private review record without sending a filename, hash or lasting user ID. Local scans have no file-size cutoff; optional uploads have a separate size limit. Internal analysis budgets still apply.</p>
 
+    <p>Loader 2.2.1 and later also send bounded diagnostic counts with basic diagnostics consent: review candidates, whether optional file sharing is enabled, and private upload outcomes such as accepted, failed or skipped. Fixed reason categories describe outcomes such as duplicate or empty files, size and rate limits, timeouts, unavailable endpoints and network failures. Incomplete-analysis counts use fixed categories such as unsupported or damaged file formats and analysis work limits. These events use fresh random IDs and contain no filenames, hashes, raw error messages or response bodies. Delivery is best effort, so counts may be lower than actual activity. Only the separate successful-upload event carries a private submission reference.</p>
+
     <h2 id="api-retention">Private Access and Retention</h2>
 
     <p>Cloudflare stores these submissions in a separate bucket. Only authenticated MLVScan administrators can list or retrieve them. We do not publish or redistribute these submissions, including false positives. There are no public report links, shared content-reuse records, provider indexes or automatic Discord notifications from this intake. A receipt ID does not grant read access.</p>
