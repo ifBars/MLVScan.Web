@@ -15,6 +15,15 @@ export type BlogPost = {
 // Only register posts that are ready to publish. Keep unfinished MDX in _drafts/.
 const posts: BlogPost[] = [
   {
+    slug: 'november-update-what-the-diagnostics-showed',
+    title: 'The November update: what a month of diagnostics changed',
+    description: "Loader diagnostics shipped in 2.2.0, and the first weeks of data led to fixes for incomplete scans and a neutral result for files outside MLVScan's scope.",
+    publishedDate: '2026-12-03',
+    author: 'Bars',
+    category: 'Updates',
+    tags: ['Releases', 'Core', 'MelonLoader', 'BepInEx', 'Telemetry', 'Privacy'],
+  },
+  {
     slug: 'halloween-update-scan-report-private-review',
     title: 'Happy Halloween: a clearer scan report, private review, and what comes next',
     description: 'A rebuilt browser scan report, private sample review, optional website diagnostics, and the plan for opt-in plugin diagnostics.',
