@@ -1,0 +1,132 @@
+{/* Draft. Hold until private-review retention matches the privacy policy again (shared blobs have no lifecycle rule yet), and until Web PR #20 is live. Then register in src/blog/registry.ts with the publication date. Suggested metadata:
+  title: 'The November update: what a month of diagnostics changed'
+  description: 'Loader diagnostics shipped in 2.2.0, and the first month of data drove fixes for incomplete scans and files MLVScan was never meant to analyze.'
+  category: 'Updates'
+  tags: ['Releases', 'Core', 'MelonLoader', 'BepInEx', 'Telemetry', 'Privacy']
+*/}
+
+The last post ended with a plan for optional diagnostics in the MelonLoader and
+BepInEx plugin. Those shipped in loader 2.2.0 on November 1, and most of what
+happened since then came straight out of the first few weeks of data.
+
+Here's what changed, what the numbers showed, and what's still being looked at.
+
+<div className="overflow-x-auto rounded-lg border border-slate-800" role="region" aria-label="Releases since the last update" tabIndex={0}>
+<table className="min-w-[36rem]">
+  <thead><tr><th>Date</th><th>Loader</th><th>Core</th><th>What it's about</th></tr></thead>
+  <tbody>
+    <tr><td>Nov 1</td><td>2.2.0</td><td>1.10.0</td><td>Optional diagnostics and private sample sharing</td></tr>
+    <tr><td>Nov 17</td><td>2.2.1</td><td>1.10.1</td><td>Fixes for scans that couldn't finish</td></tr>
+    <tr><td>Nov 23</td><td>2.3.0</td><td>1.11.0</td><td>A neutral result for files that aren't .NET assemblies</td></tr>
+  </tbody>
+</table>
+</div>
+
+## Diagnostics in the plugin
+
+The plugin now asks once whether you want to share. That includes people who
+answered the old upload prompt, since the choices changed. Nothing is sent
+before you pick.
+
+There are two separate choices. Basic diagnostics send counts from each scan
+run: how many files came out clean, suspicious, a known threat, needing manual
+review, or failed, plus which detection rules were involved. Each run gets a
+new random ID. There are no filenames, hashes, paths, game names, or anything
+that sticks around between runs. File sharing is the other choice, and it's
+what lets flagged or incomplete files go to reviewers privately. Turning one on
+doesn't turn on the other.
+
+Since 2.2.1, diagnostics also report whether an optional upload was accepted,
+skipped, or failed, using a fixed list of reasons like "duplicate" or
+"network error". Before that, a failed upload just looked like no upload.
+
+The [privacy policy](/docs/privacy#optional-diagnostics) has the full list of
+what's sent and what isn't.
+
+## What the first two weeks showed
+
+From November 1 to 15, people who opted in sent about 4,400 scan runs covering
+roughly 119,000 scan results. One thing to keep in mind with these numbers:
+they count results, not unique files or people. The same mod scanned on every
+launch shows up every time.
+
+About 99.6% of those results were clean. Suspicious results were around 0.2%,
+and manual review was about the same. That last group was the most useful to
+dig into. Manual review means the scan couldn't finish, so MLVScan can't say
+the file is clean and asks you to check it. If that happens a lot to normal
+mods, people learn to click past it, which defeats the point.
+
+The privately shared files made the causes pretty clear. There were three of
+them.
+
+**Older Mono.Cecil in some setups.** Some game and loader setups ship an older
+version of Mono.Cecil, the library MLVScan uses to read .NET assemblies. One of
+the embedded-data checks called something that older version doesn't have, so
+the whole scan stopped partway. 16 ordinary mods hit this, and every one of
+them scans clean now.
+
+**Very large assemblies running out of budget.** MLVScan limits how much work
+it does tracing data between methods, so a huge or hostile file can't hang your
+game. Two large assemblies, around 40 MB and 24 MB, used that whole budget on
+calls that could never connect a source to a sink. The budget now only gets
+spent on calls that could actually form a flow, and both files finish with the
+default settings. The limits are still there and still require review when
+they're hit.
+
+**Files that were never .NET assemblies.** Some were native DLLs, which MLVScan
+doesn't analyze. Others were the small `._` files macOS leaves next to real
+files when they get copied off a Mac. Asking you to manually review either one
+doesn't help anybody.
+
+## A neutral result for files outside MLVScan's scope
+
+Core 1.11.0 adds a result for that last case. When a file is structurally a
+native PE or a macOS `._` file, MLVScan reports that its scan doesn't apply.
+In the browser scanner that shows up as "Managed scan does not apply". It
+isn't flagged and doesn't ask for review.
+
+That decision comes from the file's actual structure, not its name. A .NET
+assembly renamed to look like something else still gets scanned, and a damaged
+.NET file still needs review. A file that matches a known malicious sample
+still gets that verdict either way.
+
+The loader, browser scanner, and hosted API all picked this up the same week.
+Mixed ZIPs in the browser scanner list out-of-scope files separately from the
+assemblies that were scanned.
+
+In the week after loader 2.3.0 came out, it reported 3 manual-review results
+out of about 28,000 scan results. Before that it was roughly one in every 500
+to 700.
+
+## Smaller changes
+
+- The hosted API now rejects formats it can't scan, like ZIP, when you upload,
+  instead of accepting the file and failing later. Scans that were abandoned
+  partway now end with a clear failure and retry guidance instead of sitting
+  as pending forever.
+- Local scans in the loader no longer have a file-size cutoff. The 64 MiB
+  limit only applies to optional uploads, and very large files can still take
+  a lot of memory and time to scan.
+- Incomplete scans now say why: a work limit was hit, the file isn't a PE
+  file, its .NET metadata is damaged, and so on. Before, you got one generic
+  message for all of them.
+
+## What's next
+
+Manual-review results started climbing again on December 1. Almost all of them
+say the file "lacks a PE image signature", so whatever it is isn't an
+executable at all. Each scan run only has one or two, which makes me think
+it's one recently popular mod shipping a non-.NET file where the loader looks
+for DLLs.
+
+Diagnostics deliberately don't include filenames, so I can't tell which mod it
+is from the numbers alone. If you're seeing that message, a private submission
+or a message on [Discord](https://discord.gg/UD4K4chKak) would help a lot. It's
+tracked in [Core #60](https://github.com/ifBars/MLVScan.Core/issues/60).
+
+{/* TODO before publishing: add one line on private-review retention once the shared-storage lifecycle matches the policy. */}
+
+Questions about what's collected are welcome on Discord or as a
+[GitHub issue](https://github.com/ifBars/MLVScan/issues). The
+[Automated Reporting & Data Handling](/docs/automated-reporting-data-handling)
+page covers the loader settings.
