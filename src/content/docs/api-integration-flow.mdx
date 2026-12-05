@@ -51,6 +51,22 @@ submission_id=$(echo "$upload_url_json" | jq -r '.data.submission_id')
 
 curl -fsS -X PUT --data-binary "@dist/YourMod.dll" "$upload_url"`}</CodeBlock>
 
+      <h3 id="archive-uploads">Archive uploads</h3>
+      <p className="text-gray-300 mb-4">
+        Both upload paths also accept <code>.zip</code>, <code>.rar</code>, <code>.7z</code>,{" "}
+        <code>.tar</code>, <code>.tar.gz</code>, <code>.tgz</code>, and <code>.gz</code> archives up
+        to 100 MB, so you can upload a mod package as downloaded. The archive bytes must match the
+        extension. The scanner extracts the archive server-side without running anything from it,
+        scans every assembly inside (including archives nested up to two levels deep), and returns
+        one report for the archive. The worst member result decides the verdict. An archive that hits
+        an extraction limit, or contains encrypted or unsafe entries, is never reported as clean.
+      </p>
+      <p className="text-gray-300 mb-8">
+        Archive reports add <code>result.archive</code>, a summary of what was scanned and skipped, and{" "}
+        <code>result.entries</code>, which lists each member with its path, SHA-256, status, and
+        compact result. <code>GET /scanner/info</code> lists the accepted formats and archive limits.
+      </p>
+
       <div className="rounded-lg border border-sky-900/50 bg-sky-950/20 p-4 mb-8">
         <h3 className="text-sky-200 font-semibold mb-2">Which file submission path should I call?</h3>
         <p className="text-sm text-gray-300 mb-3">
@@ -93,8 +109,8 @@ curl -fsS -X PUT --data-binary "@dist/YourMod.dll" "$upload_url"`}</CodeBlock>
             </tr>
             <tr>
               <td className="border-b border-gray-800 py-2 pr-4">Caller only has a provider package or ZIP hash</td>
-              <td className="border-b border-gray-800 py-2 pr-4">Upload the bytes, or extract the assembly first if your integration scans DLLs individually.</td>
-              <td className="border-b border-gray-800 py-2">Do not use the package hash for assembly reports. Hash the exact extracted DLL bytes.</td>
+              <td className="border-b border-gray-800 py-2 pr-4">Upload the archive directly. The report is keyed by the archive hash, and <code>result.entries</code> lists the member assembly hashes.</td>
+              <td className="border-b border-gray-800 py-2">Works with the archive hash once that exact archive has been scanned. A member hash from <code>result.entries</code> matches only if that assembly was also scanned on its own; the entry then carries a <code>reportId</code>.</td>
             </tr>
           </tbody>
         </table>
@@ -122,7 +138,7 @@ else
   submission_id=$(echo "$reuse_json" | jq -r '.data.id')
 fi`}</CodeBlock>
       <ul className="list-disc pl-6 space-y-2 text-gray-300 mb-8">
-        <li>Use the hash of the exact assembly bytes. For ZIP packages, hash each extracted DLL you want to bind, not the archive itself.</li>
+        <li>Use the hash of the exact bytes that were scanned. An uploaded archive has its own report under the archive hash. Member hashes in <code>result.entries</code> are the exact hashes of the extracted assemblies, so they can be used to bind a single assembly that has its own report.</li>
         <li>The caller never supplies a schema version. The API chooses the active schema version and returns <code>404</code> if only older reports exist.</li>
         <li>Keep the normal upload path as the fallback. <code>/files/reuse</code> is an optimization for already-known bytes, not a replacement for scanning new bytes.</li>
       </ul>
