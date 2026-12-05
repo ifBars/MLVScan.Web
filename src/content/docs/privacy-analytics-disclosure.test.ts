@@ -11,4 +11,15 @@ describe("privacy analytics disclosure", () => {
     expect(privacy).toContain("rather than a caller-provided tracking header")
     expect(privacy).toContain("do not include raw account identifiers, API keys, IP addresses")
   })
+
+  it("describes the private server scan of private-review submissions", () => {
+    const reporting = readFileSync("src/content/docs/automated-reporting-data-handling.mdx", "utf8")
+    for (const page of [privacy, reporting]) {
+      expect(page).toContain("privately with the current MLVScan.Core")
+      expect(page).toMatch(/never run/)
+      expect(page).toMatch(/keeps no (file )?copy/)
+      expect(page).toContain("Private scan results follow the same")
+    }
+    expect(privacy).toContain("<strong className=\"text-white\">Microsoft Azure:</strong>")
+  })
 })
