@@ -24,6 +24,8 @@ describe("attestation-view", () => {
   it("formats source binding and verification tier labels", () => {
     expect(getSourceBindingLabel("stale")).toBe("Source stale")
     expect(getSourceBindingLabel("declared")).toBe("Publisher-declared source URL")
+    expect(getSourceBindingLabel("verified")).toBe("Verified GitHub source")
+    expect(getSourceBindingLabel("failed")).toBe("Source mismatch")
     expect(getVerificationTierLabel("self_submitted")).toBe("Self-submitted scan")
     expect(getVerificationTierDescription("self_submitted")).toContain("exact SHA-256")
     expect(getVerificationTierDescription("source_verified")).toContain("declared source")

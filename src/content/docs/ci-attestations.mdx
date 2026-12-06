@@ -20,6 +20,7 @@ export default function CiAttestationsContent() {
         <h3 className="mt-0 text-teal-300 font-semibold mb-2">What this flow does</h3>
         <ul className="list-disc pl-6 space-y-2 text-sm text-gray-300">
           <li>Uploads the exact release artifact to the MLVScan API with your API key.</li>
+          <li>Sends a GitHub-signed OIDC token with the upload so the attestation shows a verified source: the repository, commit, and workflow run that produced the upload.</li>
           <li>Polls the private report until the scan is complete, including the initial submission materialization delay.</li>
           <li>Creates or reuses a draft attestation for a stable <code>artifactKey</code> such as your package ID or mod slug.</li>
           <li>Lets you correct the draft metadata before publish if the detected filename or version is not the final lineage label you want to ship.</li>
@@ -91,23 +92,18 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Lets the job request a GitHub-signed OIDC token so MLVScan can verify
+      # which repository, commit, and run uploaded the artifact.
+      id-token: write
     env:
       MLVSCAN_API_BASE_URL: \${{ vars.MLVSCAN_API_BASE_URL }}
     steps:
-      - name: Resolve target ref
-        id: ref
-        run: |
-          if [ "\${{ github.event_name }}" = "release" ]; then
-            echo "target_ref=\${{ github.event.release.target_commitish }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "target_ref=\${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
-          fi
-
+      # Check out the commit this run was triggered for (the release tag on
+      # release events), so the signed commit is the source that gets built.
       - uses: actions/checkout@v4
         with:
           token: \${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
-          ref: \${{ steps.ref.outputs.target_ref }}
 
       - name: Resolve API base URL
         id: api-base
@@ -133,8 +129,15 @@ jobs:
             exit 1
           fi
 
+          # Ask GitHub for a signed token naming this repository, commit, and
+          # run. MLVScan checks the signature and records that provenance.
+          oidc_token=$(curl -fsS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mlvscan" | jq -r '.value')
+
           upload_status=$(curl -sS -o upload.json -w "%{http_code}" \
             -H "X-API-Key: $MLVSCAN_API_KEY" \
+            -H "X-GitHub-OIDC-Token: $oidc_token" \
             -F "file=@$artifact_path" \
             "\${{ steps.api-base.outputs.base_url }}/files")
 
@@ -211,6 +214,12 @@ jobs:
           attestation_id=$(echo "$draft_json" | jq -r '.id')
           resolved_artifact_key=$(echo "$draft_json" | jq -r '.artifactKey')
           artifact_key_source=$(echo "$draft_json" | jq -r '.artifactKeySource // "explicit"')
+          source_binding=$(echo "$draft_json" | jq -r '.sourceBindingStatus')
+
+          if [ "$source_binding" != "verified" ]; then
+            echo "::warning::MLVScan source binding is $source_binding, not verified."
+            echo "$draft_json" | jq -r '.sourceProvenance.mismatchReason // empty'
+          fi
 
           if [ "$artifact_key_source" = "inferred" ]; then
             echo "::warning::MLVScan inferred artifactKey as $resolved_artifact_key. Set artifactKey explicitly in CI for stable replacement behavior."
@@ -275,6 +284,7 @@ jobs:
             echo "- Badge URL: $badge_url"
             echo "- Artifact Key: \${resolved_artifact_key:-$artifact_key}"
             echo "- Artifact Key Source: $artifact_key_source"
+            echo "- Source Binding: $source_binding"
           } >> "$GITHUB_STEP_SUMMARY"`}</CodeBlock>
 
       <p className="text-gray-300 mb-6">
@@ -284,6 +294,76 @@ jobs:
         <code>your-mod/mono</code>, <code>your-mod/il2cpp</code>, and, if you intentionally publish it,{" "}
         <code>your-mod/mono-debug</code>.
       </p>
+
+      <h2 id="verified-source">Verified Source Binding</h2>
+      <p className="text-gray-300 mb-4">
+        A <code>canonicalSourceUrl</code> on its own is something the publisher typed in, so the
+        attestation page labels it <em>Publisher-declared source URL</em>. To get a verified
+        source, upload from GitHub Actions with a GitHub-signed OIDC token in the{" "}
+        <code>X-GitHub-OIDC-Token</code> header, as the example above does. MLVScan checks the
+        token signature against GitHub&apos;s published keys and records the repository, commit,
+        ref, workflow file, and run that uploaded the bytes. The attestation page then links all of
+        them so anyone can audit the build.
+      </p>
+      <CodeBlock language="yaml" className="mb-6">{`permissions:
+  contents: read
+  id-token: write   # required to request the token
+
+# inside the upload step
+oidc_token=$(curl -fsS \\
+  -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \\
+  "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=mlvscan" | jq -r '.value')
+
+curl -sS -H "X-API-Key: $MLVSCAN_API_KEY" \\
+  -H "X-GitHub-OIDC-Token: $oidc_token" \\
+  -F "file=@$artifact_path" \\
+  https://api.mlvscan.com/files`}</CodeBlock>
+      <ul className="list-disc pl-6 space-y-2 text-gray-300 mb-6">
+        <li>
+          The token audience must be <code>mlvscan</code>. An invalid, expired, or wrong-audience
+          token rejects the upload with <code>401</code> so CI fails instead of quietly publishing
+          an unverified attestation.
+        </li>
+        <li>
+          Send the token with the upload itself (<code>POST /files</code> or{" "}
+          <code>GET /files/upload_url</code>). That ties the provenance to the exact bytes.{" "}
+          <code>POST /files/reuse</code> uploads no bytes, so it cannot carry provenance.
+        </li>
+        <li>
+          Leave <code>canonicalSourceUrl</code> empty to bind to the signed commit, or set it to a
+          URL in the same repository. Release tag, commit, and <code>tree</code> URLs must match
+          the tag or commit the run was triggered for. A URL for another repository or host marks
+          the binding as failed and the draft response explains why in{" "}
+          <code>sourceProvenance.mismatchReason</code>.
+        </li>
+        <li>
+          Re-uploading identical bytes with a token upgrades an existing unverified attestation for
+          the same <code>artifactKey</code> in place.
+        </li>
+      </ul>
+      <div className="rounded-lg border border-amber-900/50 bg-amber-950/20 p-4 mb-8">
+        <h3 className="mt-0 text-amber-200 font-semibold mb-2">What verified means, and what it does not</h3>
+        <ul className="list-disc pl-6 space-y-2 text-sm text-gray-300">
+          <li>
+            It proves which repository, commit, and workflow run uploaded the file. The publisher
+            cannot forge those values.
+          </li>
+          <li>
+            It does not prove the run compiled the file from that commit. Reviewers confirm that by
+            reading the linked workflow file at the recorded revision. Keep the attestation job
+            simple: build from the checkout, then upload that output.
+          </li>
+          <li>
+            It does not make the source code safe, and MLVScan does not rebuild the file to compare
+            bytes. The page shows whether the run used a GitHub-hosted or self-hosted runner.
+          </li>
+          <li>
+            Attest the bytes you actually ship. If your release job and your attestation job each
+            build their own copy, the hashes may differ and the attestation will not match what
+            users download. Upload the release job&apos;s artifact, or attest from the release job.
+          </li>
+        </ul>
+      </div>
 
       <h2 id="every-run-variant">Every-Run Variant</h2>
       <p className="text-gray-300 mb-4">

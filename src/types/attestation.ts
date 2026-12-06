@@ -73,6 +73,28 @@ export interface PublicAttestationBadgeMetadata {
   display?: AttestationBadgeDisplay
 }
 
+/** Signed GitHub Actions provenance captured when the bytes were uploaded with an OIDC token. */
+export interface PublicAttestationSourceProvenance {
+  provider: "github-actions"
+  repository: string
+  repositoryId: string
+  repositoryVisibility: string | null
+  commitSha: string
+  ref: string
+  eventName: string | null
+  workflowRef: string
+  jobWorkflowRef: string | null
+  runId: string
+  runAttempt: string | null
+  runnerEnvironment: string | null
+  issuedAt: string
+  verifiedAt: string
+  commitUrl: string
+  runUrl: string
+  workflowUrl: string | null
+  mismatchReason: string | null
+}
+
 export interface PublicAttestationPayload {
   shareId: string
   verificationTier: VerificationTier
@@ -89,6 +111,8 @@ export interface PublicAttestationPayload {
   supersededByShareId: string | null
   fileName: string
   canonicalSourceUrl: string | null
+  /** Absent on responses from API versions before 1.12.0. */
+  sourceProvenance?: PublicAttestationSourceProvenance | null
   activeReportId: string
   contentHash: string
   sizeBytes: number

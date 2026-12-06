@@ -1,4 +1,5 @@
 import type {
+  PublicAttestationSourceProvenance,
   PublicationStatus,
   SourceBindingStatus,
   ThreatDispositionClassification,
@@ -32,11 +33,11 @@ export function getSourceBindingLabel(status: SourceBindingStatus): string {
     case "declared":
       return "Publisher-declared source URL"
     case "verified":
-      return "Verified source"
+      return "Verified GitHub source"
     case "stale":
       return "Source stale"
     case "failed":
-      return "Source verification failed"
+      return "Source mismatch"
     case "none":
     default:
       return "No bound source"
@@ -56,4 +57,19 @@ export function getVerificationTierDescription(tier: VerificationTier): string {
 export function shortenHash(hash: string): string {
   if (hash.length <= 24) return hash
   return `${hash.slice(0, 14)}...${hash.slice(-10)}`
+}
+
+/** Readable form of a Git ref from signed provenance, e.g. "tag v1.2.3". */
+export function describeRef(ref: string): string {
+  if (ref.startsWith("refs/tags/")) return `tag ${ref.slice("refs/tags/".length)}`
+  if (ref.startsWith("refs/heads/")) return `branch ${ref.slice("refs/heads/".length)}`
+  if (ref.startsWith("refs/pull/")) return `pull request ${ref.slice("refs/pull/".length).replace(/\/merge$/, "")}`
+  return ref
+}
+
+/** Workflow file path inside the repository; prefers the reusable workflow that ran the job. */
+export function workflowPath(provenance: PublicAttestationSourceProvenance): string {
+  const ref = provenance.jobWorkflowRef ?? provenance.workflowRef
+  const path = ref.split("@")[0] ?? ref
+  return path.split("/").slice(2).join("/") || path
 }
