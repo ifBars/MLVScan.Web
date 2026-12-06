@@ -68,8 +68,10 @@ out of about 28,000. Before, it was roughly one in every 500 to 700.
   as a work limit or damaged metadata, instead of one generic warning.
 - **No local size cutoff.** Local loader scans have no file-size limit. The
   64 MiB limit only applies to optional uploads.
-- **Earlier API errors.** The hosted API rejects formats it can't scan, like
-  ZIP, at upload time instead of failing later.
+- **Archive uploads.** The hosted API now accepts ZIP, RAR, 7z and tar
+  archives and scans the assemblies inside them, so you don't have to unpack
+  them first. Files it still can't scan are rejected at upload time instead of
+  failing later.
 
 ## What's next
 
