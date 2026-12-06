@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { ArrowUpRight, GitCommitHorizontal, TriangleAlert } from "lucide-react"
 
-import { describeRef, workflowPath } from "@/lib/attestation-view"
+import { describeRef, posixShellLiteral, powerShellLiteral, workflowPath } from "@/lib/attestation-view"
 import { cn, formatDate } from "@/lib/utils"
 import type { PublicAttestationSourceProvenance } from "@/types/attestation"
 
@@ -19,7 +19,9 @@ export default function AttestationSourceProvenance({
   const shortSha = provenance.commitSha.slice(0, 7)
   const mismatch = provenance.mismatchReason
   const selfHosted = provenance.runnerEnvironment === "self-hosted"
-  const quotedFile = fileName.includes(" ") ? `"${fileName}"` : fileName
+  // The filename comes from the publisher; quote it so copying the command can only hash a file.
+  const powerShellCommand = `Get-FileHash -LiteralPath ${powerShellLiteral(fileName)} -Algorithm SHA256`
+  const posixCommand = `sha256sum -- ${posixShellLiteral(fileName)}`
 
   return (
     <div className="rounded-xl border border-slate-800 bg-slate-900/90">
@@ -117,10 +119,10 @@ export default function AttestationSourceProvenance({
               Hash the file you downloaded. It should match{" "}
               <span className="break-all font-mono text-xs text-slate-200">{contentHash}</span>.
               <code className="mt-1.5 block overflow-x-auto rounded-md border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-xs text-slate-200">
-                Get-FileHash {quotedFile} -Algorithm SHA256
+                {powerShellCommand}
               </code>
               <span className="text-xs text-slate-500">
-                On Linux or macOS: <code className="font-mono">sha256sum {quotedFile}</code>
+                On Linux or macOS: <code className="font-mono">{posixCommand}</code>
               </span>
             </li>
             <li>

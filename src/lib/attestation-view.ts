@@ -73,3 +73,16 @@ export function workflowPath(provenance: PublicAttestationSourceProvenance): str
   const path = ref.split("@")[0] ?? ref
   return path.split("/").slice(2).join("/") || path
 }
+
+/**
+ * Single-quoted PowerShell literal. PowerShell also treats typographic single quotes as quote
+ * characters, so each one is doubled like an ASCII quote.
+ */
+export function powerShellLiteral(value: string): string {
+  return `'${value.replace(/['‘’‚‛]/g, "$&$&")}'`
+}
+
+/** Single-quoted POSIX shell literal; nothing inside is expanded. */
+export function posixShellLiteral(value: string): string {
+  return `'${value.replace(/'/g, "'\\''")}'`
+}

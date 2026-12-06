@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { createRoot, type Root } from "react-dom/client"
 
 import AttestationSourceProvenance from "@/components/attestations/AttestationSourceProvenance"
-import { describeRef, workflowPath } from "@/lib/attestation-view"
+import { describeRef, posixShellLiteral, powerShellLiteral, workflowPath } from "@/lib/attestation-view"
 import type { PublicAttestationSourceProvenance } from "@/types/attestation"
 
 const mountedRoots: Array<{ container: HTMLDivElement; root: Root }> = []
@@ -62,7 +62,8 @@ describe("AttestationSourceProvenance", () => {
     expect(screen.getByText(".github/workflows/mlvscan-attestation.yml").closest("a")?.getAttribute("href"))
       .toBe(provenance.workflowUrl)
     expect(screen.getByText("555000111").closest("a")?.getAttribute("href")).toBe(provenance.runUrl)
-    expect(screen.getByText('Get-FileHash "Example Mod.dll" -Algorithm SHA256')).toBeTruthy()
+    expect(screen.getByText("Get-FileHash -LiteralPath 'Example Mod.dll' -Algorithm SHA256")).toBeTruthy()
+    expect(screen.getByText("sha256sum -- 'Example Mod.dll'")).toBeTruthy()
     expect(screen.queryByText(/self-hosted runner/)).toBeNull()
   })
 
@@ -77,6 +78,14 @@ describe("AttestationSourceProvenance", () => {
     expect(screen.getByText(/points at someone-else\/example-mod/)).toBeTruthy()
     expect(screen.getByText("Self-hosted")).toBeTruthy()
     expect(screen.getByText(/self-hosted runner, which GitHub does not operate/)).toBeTruthy()
+  })
+
+  it("quotes publisher-controlled filenames so copied commands cannot run embedded syntax", () => {
+    expect(powerShellLiteral("$(Remove-Item x).dll")).toBe("'$(Remove-Item x).dll'")
+    expect(powerShellLiteral("it's.dll")).toBe("'it''s.dll'")
+    expect(powerShellLiteral("it’s.dll")).toBe("'it’’s.dll'")
+    expect(posixShellLiteral("$(printf injected)&x.dll")).toBe("'$(printf injected)&x.dll'")
+    expect(posixShellLiteral("it's.dll")).toBe("'it'\\''s.dll'")
   })
 
   it("formats refs and workflow paths", () => {

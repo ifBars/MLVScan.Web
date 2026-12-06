@@ -568,7 +568,7 @@ function getSourceTooltipText(
   switch (status) {
     case "verified":
       return provenance
-        ? `GitHub signed that a workflow run in ${provenance.repository} at commit ${provenance.commitSha.slice(0, 7)} uploaded these exact bytes. Read the workflow file to confirm it built them from source.`
+        ? `GitHub signed that a workflow run in ${provenance.repository} at commit ${provenance.commitSha.slice(0, 7)} uploaded this file, and MLVScan recorded the exact bytes of that upload. Read the workflow file to confirm it built them from source.`
         : canonicalSourceUrl
           ? `MLVScan verified this attestation against the source: ${canonicalSourceUrl}`
           : "MLVScan verified the source of this attestation."
