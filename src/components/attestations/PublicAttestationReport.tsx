@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import AttestationSourceProvenance from "@/components/attestations/AttestationSourceProvenance"
 import { buildAttestationBadgeUrl, buildSignedAttestationUrl } from "@/lib/attestation-api"
 import {
   getAttestationTone,
@@ -34,7 +35,7 @@ import {
   shortenHash,
 } from "@/lib/attestation-view"
 import { cn, formatBytes, formatDate } from "@/lib/utils"
-import type { PublicAttestationPayload } from "@/types/attestation"
+import type { PublicAttestationPayload, PublicAttestationSourceProvenance } from "@/types/attestation"
 
 const toneClasses = {
   clean: {
@@ -84,7 +85,8 @@ export default function PublicAttestationReport({ payload }: PublicAttestationRe
   const sourceBindingLabel = getSourceBindingLabel(payload.sourceBindingStatus)
   const sourceDisplayLabel =
     sourceBindingLabel === "No bound source" ? "Source unverified" : sourceBindingLabel
-  const sourceTooltip = getSourceTooltipText(payload.sourceBindingStatus, payload.canonicalSourceUrl)
+  const sourceProvenance = payload.sourceProvenance ?? null
+  const sourceTooltip = getSourceTooltipText(payload.sourceBindingStatus, payload.canonicalSourceUrl, sourceProvenance)
   const badgeUrl = buildAttestationBadgeUrl(payload.shareId)
   const signedJsonUrl = buildSignedAttestationUrl(payload.shareId)
   const familyLabel = `${payload.threatFamilies.length} family match${payload.threatFamilies.length === 1 ? "" : "es"}`
@@ -231,7 +233,7 @@ export default function PublicAttestationReport({ payload }: PublicAttestationRe
                       className="border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"
                     >
                       <a href={payload.canonicalSourceUrl} target="_blank" rel="noreferrer">
-                        Declared source
+                        {payload.sourceBindingStatus === "verified" ? "Source" : "Declared source"}
                         <ArrowUpRight data-icon="inline-end" />
                       </a>
                     </Button>
@@ -281,6 +283,20 @@ export default function PublicAttestationReport({ payload }: PublicAttestationRe
           ) : null}
         </div>
       </motion.section>
+
+      {sourceProvenance ? (
+        <motion.section
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.03, ease: "easeOut" }}
+        >
+          <AttestationSourceProvenance
+            provenance={sourceProvenance}
+            fileName={payload.fileName}
+            contentHash={payload.contentHash}
+          />
+        </motion.section>
+      ) : null}
 
       <motion.section
         initial={{ opacity: 0, y: 14 }}
@@ -547,21 +563,27 @@ function DetailRow({
 function getSourceTooltipText(
   status: PublicAttestationPayload["sourceBindingStatus"],
   canonicalSourceUrl: string | null,
+  provenance: PublicAttestationSourceProvenance | null,
 ): string {
   switch (status) {
     case "verified":
-      return canonicalSourceUrl
-        ? `MLVScan verified this attestation against the declared source: ${canonicalSourceUrl}`
-        : "MLVScan verified this attestation against a declared source URL."
+      return provenance
+        ? `GitHub signed that a workflow run in ${provenance.repository} at commit ${provenance.commitSha.slice(0, 7)} uploaded this file, and MLVScan recorded the exact bytes of that upload. Read the workflow file to confirm it built them from source.`
+        : canonicalSourceUrl
+          ? `MLVScan verified this attestation against the source: ${canonicalSourceUrl}`
+          : "MLVScan verified the source of this attestation."
     case "declared":
       return canonicalSourceUrl
-        ? `The publisher declared this source URL, but MLVScan has not verified it yet: ${canonicalSourceUrl}`
-        : "The publisher declared a source URL for this attestation, but MLVScan has not verified it yet."
+        ? `The publisher typed in this source URL. Nothing ties it to the file: ${canonicalSourceUrl}`
+        : "The publisher declared a source URL for this attestation, but nothing ties it to the file."
     case "stale":
       return canonicalSourceUrl
         ? `This attestation was linked to ${canonicalSourceUrl}, but that source is no longer current for verification.`
         : "This attestation was linked to a source URL, but that source is no longer current for verification."
     case "failed":
+      if (provenance?.mismatchReason) {
+        return `The declared source URL conflicts with the GitHub-signed provenance. ${provenance.mismatchReason}`
+      }
       return canonicalSourceUrl
         ? `MLVScan could not verify that the current file from ${canonicalSourceUrl} matches this attestation.`
         : "MLVScan could not verify that the current source matches this attestation."
