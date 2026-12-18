@@ -1,6 +1,7 @@
 import * as wasmCore from '@mlvscan/wasm-core'
 import type { ScannerStatus } from '@mlvscan/wasm-core'
 import { assertRealScanResult, scannerInitOptions, ScannerUnavailableError } from './scanner-guard'
+import { BrowserMemoryError, browserMemoryMessage, readBlobBytes } from './blob-bytes'
 import type { ScanResult } from '@/types/mlvscan'
 
 export type ScanProgress = {
@@ -69,12 +70,19 @@ export const scanAssembly = async (fileBytes: Uint8Array, fileName: string): Pro
   return assertRealScanResult(result as ScanResult)
 }
 
+/**
+ * Scans one assembly in a dedicated worker.
+ *
+ * The Blob is posted, not its bytes: structured cloning a Blob shares the underlying data, so the
+ * worker is the only place that materializes the file. The main thread reads it only as a fallback.
+ */
 export const scanAssemblyInWorker = async (
-  fileBytes: Uint8Array,
+  source: Blob,
   fileName: string,
   onProgress?: (progress: ScanProgress) => void
 ): Promise<ScanResult> => {
   if (typeof Worker === 'undefined') {
+    const fileBytes = await readBlobBytes(source)
     if (wasmScanner.scanAssemblyWithProgress && onProgress) {
       if (!wasmCore.isScannerReady()) {
         await initScanner()
@@ -120,14 +128,19 @@ export const scanAssemblyInWorker = async (
       worker.postMessage({
         id: requestId,
         baseUrl: getBaseUrl(),
-        fileBytes,
+        source,
         fileName,
       })
     })
   } catch (error) {
+    // Out-of-memory in the worker would only repeat, and worse, on the page's own thread.
+    if (error instanceof Error && error.message === browserMemoryMessage) {
+      throw new BrowserMemoryError(error)
+    }
+
     // The main thread loads the same runtime; retrying there only helps when the worker itself failed.
     console.warn('Scanner worker unavailable, falling back to main-thread scan.', error)
-    return scanAssembly(fileBytes, fileName)
+    return scanAssembly(await readBlobBytes(source), fileName)
   } finally {
     worker.terminate()
   }

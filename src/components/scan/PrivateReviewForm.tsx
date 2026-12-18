@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { MAX_PRIVATE_SAMPLE_BYTES, submitPrivateReview, type SubmissionKind } from '@/lib/private-review'
+import { formatByteSize, MAX_UPLOAD_LABEL } from '@/lib/upload-limits'
 
 const fieldClass = 'mt-2 w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2.5 text-white focus:outline-none focus:ring-2 focus:ring-teal-400'
 
@@ -48,11 +49,11 @@ export default function PrivateReviewForm({ selectedFile, initialKind = 'false_p
         {selectedFile ? <div className="rounded-lg border border-white/10 bg-black/20 p-4 text-sm">
           <p className="text-gray-400">File selected for private review</p>
           <p className="mt-1 break-all font-medium text-white">{selectedFile.name}</p>
-          <p className="mt-1 text-gray-400">{selectedFile.size < 1024 ? `${selectedFile.size} bytes` : `${(selectedFile.size / 1024 / 1024).toFixed(2)} MiB`}{selectedFile.name.toLowerCase().endsWith('.zip') ? ' · The entire archive will be sent, including files that were not scanned.' : ' · Reuses the file you just scanned.'}</p>
-        </div> : <label className="block text-sm text-gray-300">Sample file <span className="text-gray-500">· up to 256 MiB</span>
+          <p className="mt-1 text-gray-400">{selectedFile.size < 1000 ? `${selectedFile.size} bytes` : formatByteSize(selectedFile.size)}{selectedFile.name.toLowerCase().endsWith('.zip') ? ' · The entire archive will be sent, including files that were not scanned.' : ' · Reuses the file you just scanned.'}</p>
+        </div> : <label className="block text-sm text-gray-300">Sample file <span className="text-gray-500">· up to {MAX_UPLOAD_LABEL}</span>
           <input required type="file" className={`${fieldClass} file:mr-4 file:rounded file:border-0 file:bg-teal-400/15 file:px-3 file:py-1 file:text-teal-200`} onChange={event => {
             const selected = event.target.files?.[0] ?? null
-            setFile(selected); setError(selected && selected.size > MAX_PRIVATE_SAMPLE_BYTES ? 'Choose a file up to 256 MiB.' : '')
+            setFile(selected); setError(selected && selected.size > MAX_PRIVATE_SAMPLE_BYTES ? `Choose a file up to ${MAX_UPLOAD_LABEL}.` : '')
           }} />
         </label>}
         <label className="block text-sm text-gray-300">Public source link <span className="text-gray-500">· optional</span>

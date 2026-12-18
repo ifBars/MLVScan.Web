@@ -1,25 +1,46 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { submitPrivateReview } from './private-review'
 import { setDiagnosticChoice } from './telemetry'
+import { MAX_UPLOAD_BYTES } from './upload-limits'
 
-afterEach(() => vi.unstubAllGlobals())
-it('uploads 256 MiB in bounded parts, then confirms the receipt', async () => {
-  const id = '12345678-1234-4234-8234-123456789012'
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+const PART = 16 * 1024 * 1024
+const reviewId = '12345678-1234-4234-8234-123456789012'
+const multipartResponse = (url: string) => new Response(JSON.stringify(
+  url.endsWith('/uploads') ? { reviewId, uploadToken: reviewId, partSize: PART }
+    : url.includes('/parts/') ? { partNumber: Number(url.split('/').pop()), etag: 'test' } : { reviewId }), { status: 201 })
+it('uploads a 5 GB file in bounded parts, then confirms the receipt', async () => {
   const file = new File(['fixture'], 'large.dll')
-  Object.defineProperty(file, 'size', { value: 256 * 1024 * 1024 })
+  Object.defineProperty(file, 'size', { value: MAX_UPLOAD_BYTES })
   const slice = vi.spyOn(file, 'slice').mockReturnValue(new Blob(['part']))
-  const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify(
-    url.endsWith('/uploads') ? { reviewId: id, uploadToken: id, partSize: 16 * 1024 * 1024 }
-      : url.includes('/parts/') ? { partNumber: Number(url.split('/').pop()), etag: 'test' } : { reviewId: id }), { status: 201 }))
+  const fetcher = vi.fn(async (url: string) => multipartResponse(url))
   vi.stubGlobal('fetch', fetcher)
-  expect(await submitPrivateReview({ ...input(), file })).toBe(id)
-  expect(slice).toHaveBeenCalledTimes(16)
-  expect(slice).toHaveBeenLastCalledWith(240 * 1024 * 1024, 256 * 1024 * 1024)
-  expect(fetcher).toHaveBeenCalledTimes(18)
+  expect(await submitPrivateReview({ ...input(), file })).toBe(reviewId)
+  const partCount = Math.ceil(MAX_UPLOAD_BYTES / PART)
+  expect(partCount).toBe(299)
+  expect(slice).toHaveBeenCalledTimes(partCount)
+  expect(slice).toHaveBeenLastCalledWith((partCount - 1) * PART, partCount * PART)
+  expect(fetcher).toHaveBeenCalledTimes(partCount + 2)
   const oversized = new File(['fixture'], 'oversized.dll')
-  Object.defineProperty(oversized, 'size', { value: 256 * 1024 * 1024 + 1 })
-  await expect(submitPrivateReview({ ...input(), file: oversized })).rejects.toThrow('256 MiB')
-  expect(fetcher).toHaveBeenCalledTimes(18)
+  Object.defineProperty(oversized, 'size', { value: MAX_UPLOAD_BYTES + 1 })
+  await expect(submitPrivateReview({ ...input(), file: oversized })).rejects.toThrow('5 GB')
+  expect(fetcher).toHaveBeenCalledTimes(partCount + 2)
+})
+it('retries a part after a transient server error instead of abandoning the upload', async () => {
+  vi.useFakeTimers()
+  const file = new File(['fixture'], 'large.dll')
+  Object.defineProperty(file, 'size', { value: 5 * PART })
+  vi.spyOn(file, 'slice').mockReturnValue(new Blob(['part']))
+  let failed = false
+  const fetcher = vi.fn(async (url: string) => {
+    if (url.endsWith('/parts/2') && !failed) { failed = true; return new Response('{}', { status: 503 }) }
+    return multipartResponse(url)
+  })
+  vi.stubGlobal('fetch', fetcher)
+  const pending = submitPrivateReview({ ...input(), file })
+  await vi.runAllTimersAsync()
+  expect(await pending).toBe(reviewId)
+  expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/parts/2'))).toHaveLength(2)
 })
 const input = () => ({ file: new File(['safe fixture'], 'private-canary.dll'), kind: 'false_positive' as const,
   notes: 'private-canary', sourceUrl: '', consent: true })
