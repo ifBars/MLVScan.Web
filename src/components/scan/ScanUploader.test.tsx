@@ -13,6 +13,7 @@ import ScanUploader from "@/components/scan/ScanUploader"
 import { combineScanResults } from "@/lib/scan-result-aggregation"
 import { scanAssemblyInWorker, type ScanProgress } from "@/lib/scanner"
 import { ScannerUnavailableError } from "@/lib/scanner-guard"
+import { BrowserMemoryError } from "@/lib/blob-bytes"
 
 vi.mock("@/lib/private-review", async importOriginal => ({ ...(await importOriginal<typeof import("@/lib/private-review")>()), submitPrivateReview: vi.fn() }))
 
@@ -272,7 +273,8 @@ describe("ScanUploader", () => {
       vi.advanceTimersByTime(16)
     })
     await flushAsyncWork()
-    expect(scanAssemblyInWorker).toHaveBeenCalledWith(expect.any(Uint8Array), "SlowMod.dll", expect.any(Function))
+    // The original File is handed to the worker as-is; the page never copies its bytes.
+    expect(scanAssemblyInWorker).toHaveBeenCalledWith(file, "SlowMod.dll", expect.any(Function))
     expect(progressCallback).toBeTypeOf("function")
 
     act(() => {
@@ -368,7 +370,7 @@ describe("ScanUploader", () => {
       type: "application/octet-stream",
     })
     Object.defineProperty(file, "size", {
-      value: 101 * 1024 * 1024,
+      value: 5_000_000_001,
     })
 
     await act(async () => {
@@ -380,9 +382,25 @@ describe("ScanUploader", () => {
     })
 
     expect(screen.getByText("File Too Large")).toBeTruthy()
-    expect(screen.getByText(/Browser scans support files up to 100.0 MB/)).toBeTruthy()
+    expect(screen.getByText(/Browser scans support files up to 5 GB/)).toBeTruthy()
     expect(screen.getByText(/scan the file locally with MLVScan\.DevCLI/)).toBeTruthy()
     expect(scanAssemblyInWorker).not.toHaveBeenCalled()
+  })
+
+  it("offers private review when the browser runs out of memory for a file within the cap", async () => {
+    vi.mocked(scanAssemblyInWorker).mockRejectedValue(new BrowserMemoryError(new RangeError("Array buffer allocation failed")))
+    renderScanUploader()
+
+    const file = new File([new Uint8Array([0x4d, 0x5a])], "AssetHeavy.dll")
+    await act(async () => {
+      fireEvent.change(document.querySelector('input[type="file"]')!, { target: { files: [file] } })
+    })
+    for (let i = 0; i < 4; i++) { await act(async () => { vi.advanceTimersByTime(16) }); await flushAsyncWork() }
+
+    expect(screen.getByText("File Too Large")).toBeTruthy()
+    expect(screen.getByText(/too large for your browser to scan in memory/)).toBeTruthy()
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "Submit for private review" })) })
+    expect(screen.getByText("AssetHeavy.dll")).toBeTruthy()
   })
 
   it("shows that the file was not scanned when the scanner is unavailable", async () => {

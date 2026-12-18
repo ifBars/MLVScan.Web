@@ -1,9 +1,10 @@
-import { unzipSync } from "fflate"
+import { BrowserMemoryError } from "./blob-bytes"
+import { extractZipEntry, listZipEntries } from "./zip-reader"
 
 const supportedAssemblyExtensions = [".dll", ".exe", ".di", ".netmodule"] as const
 const invalidUploadMessage = "Please upload a .NET assembly (.dll, .exe, or .netmodule) or a .zip archive containing one"
 const missingAssemblyMessage = "This .zip archive does not contain a supported .NET assembly"
-const extractedSizeMessage = "The extracted assembly exceeds the 100MB limit"
+const extractedSizeMessage = "The extracted assembly exceeds the browser scan size limit"
 const invalidZipMessage = "Failed to read the .zip archive. Make sure it is valid and contains a supported .NET assembly"
 const maxArchiveAssemblyCount = 25
 
@@ -34,18 +35,14 @@ const dependencyAssemblyPrefixes = [
   "unityengine.",
 ]
 
+/**
+ * One assembly to scan. `source` is a Blob so large files are never copied on the main thread:
+ * a direct upload is the original File, and a stored ZIP entry is a lazy slice of the archive.
+ */
 export type ResolvedUpload = {
-  fileBytes: Uint8Array
+  source: Blob
   fileName: string
   extractedFromArchive: boolean
-}
-
-const readBlobBytes = async (file: Blob): Promise<Uint8Array> => {
-  if (typeof file.arrayBuffer === "function") {
-    return new Uint8Array(await file.arrayBuffer())
-  }
-
-  return new Uint8Array(await new Response(file).arrayBuffer())
 }
 
 const getLowerCaseExtension = (fileName: string): string => {
@@ -123,7 +120,7 @@ export const resolveUploadFile = async (file: File, maxFileSize: number): Promis
 export const resolveUploadFiles = async (file: File, maxFileSize: number): Promise<ResolvedUpload[]> => {
   if (isSupportedAssemblyFileName(file.name)) {
     return [{
-      fileBytes: await readBlobBytes(file),
+      source: file,
       fileName: file.name,
       extractedFromArchive: false,
     }]
@@ -134,11 +131,10 @@ export const resolveUploadFiles = async (file: File, maxFileSize: number): Promi
   }
 
   try {
-    const archiveBytes = await readBlobBytes(file)
-    const archiveEntries = unzipSync(archiveBytes)
-    const assemblyEntries = Object.entries(archiveEntries)
-      .filter(([entryPath]) => isSupportedAssemblyFileName(getArchiveEntryName(entryPath)))
-      .sort(([leftPath], [rightPath]) => compareArchiveEntries(leftPath, rightPath))
+    // Only the central directory and assembly entries are read; asset entries are never loaded.
+    const assemblyEntries = (await listZipEntries(file))
+      .filter((entry) => isSupportedAssemblyFileName(getArchiveEntryName(entry.path)))
+      .sort((left, right) => compareArchiveEntries(left.path, right.path))
 
     if (assemblyEntries.length === 0) {
       throw new Error(missingAssemblyMessage)
@@ -148,22 +144,24 @@ export const resolveUploadFiles = async (file: File, maxFileSize: number): Promi
       throw new Error(`This .zip archive contains ${assemblyEntries.length} assemblies, exceeding the package scan limit of ${maxArchiveAssemblyCount}`)
     }
 
-    return assemblyEntries.map(([entryPath, entryBytes]) => {
-      const extractedFileName = getArchiveEntryName(entryPath)
+    // Check every declared size before decompressing anything.
+    if (assemblyEntries.some((entry) => entry.uncompressedSize > maxFileSize)) {
+      throw new Error(extractedSizeMessage)
+    }
 
-      if (entryBytes.byteLength > maxFileSize) {
-        throw new Error(extractedSizeMessage)
-      }
-
-      return {
-        fileBytes: entryBytes,
-        fileName: extractedFileName,
+    const resolved: ResolvedUpload[] = []
+    for (const entry of assemblyEntries) {
+      resolved.push({
+        source: await extractZipEntry(file, entry),
+        fileName: getArchiveEntryName(entry.path),
         extractedFromArchive: true,
-      }
-    })
+      })
+    }
+
+    return resolved
   } catch (error) {
     if (error instanceof Error) {
-      if (error.message === missingAssemblyMessage || error.message === extractedSizeMessage || error.message.includes("package scan limit")) {
+      if (error instanceof BrowserMemoryError || error.message === missingAssemblyMessage || error.message === extractedSizeMessage || error.message.includes("package scan limit")) {
         throw error
       }
 

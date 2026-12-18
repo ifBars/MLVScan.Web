@@ -10,11 +10,12 @@ import type { ScanResult, ScanStatus } from "@/types/mlvscan"
 import { isScannerUnavailableError, scanAssemblyInWorker, type ScanProgress } from "@/lib/scanner"
 import { combineScanResults } from "@/lib/scan-result-aggregation"
 import { isSupportedAssemblyFileName, resolveUploadFiles } from "@/lib/upload-file"
+import { BrowserMemoryError } from "@/lib/blob-bytes"
+import { formatByteSize, MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from "@/lib/upload-limits"
 import { getPartnerDashboardPath } from "@/lib/partner-dashboard-routes"
 import { saveBrowserScanAttestationHandoff } from "@/lib/browser-scan-attestation-handoff"
 import ScanReport from "@/components/results/ScanReport"
 
-const MAX_FILE_SIZE = 100 * 1024 * 1024 // 100MB
 const INITIAL_SCAN_PROGRESS = 1
 const OVERALL_PROGRESS_CAP = 99
 const MIN_VISIBLE_COMPLETED_ASSEMBLY_PROGRESS = 90
@@ -29,20 +30,6 @@ const yieldToBrowser = () =>
 
     setTimeout(resolve, 0)
   })
-
-const toFileBlobPart = (bytes: Uint8Array): ArrayBuffer => {
-  const copy = new Uint8Array(bytes.byteLength)
-  copy.set(bytes)
-  return copy.buffer
-}
-
-const formatFileSize = (bytes: number): string => {
-  if (bytes < 1024 * 1024) {
-    return `${Math.max(1, Math.round(bytes / 1024))} KB`
-  }
-
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
-}
 
 const combineOverallProgress = (completed: number, total: number, currentProgress: number): number => {
   if (total <= 0) {
@@ -105,9 +92,10 @@ const ScanUploader = () => {
       return
     }
 
-    if (selectedFile.size > MAX_FILE_SIZE) {
-      setError(`${selectedFile.name} is ${formatFileSize(selectedFile.size)}. Browser scans support files up to ${formatFileSize(MAX_FILE_SIZE)}.`)
+    if (selectedFile.size > MAX_UPLOAD_BYTES) {
+      setError(`${selectedFile.name} is ${formatByteSize(selectedFile.size)}. Browser scans support files up to ${MAX_UPLOAD_LABEL}.`)
       setErrorKind("file-size")
+      setReviewFile(null)
       setStatus("error")
       return
     }
@@ -122,7 +110,7 @@ const ScanUploader = () => {
     setScanPhase(null)
 
     try {
-      const resolvedUploads = await resolveUploadFiles(selectedFile, MAX_FILE_SIZE)
+      const resolvedUploads = await resolveUploadFiles(selectedFile, MAX_UPLOAD_BYTES)
 
       setStatus("scanning")
       setProgress(INITIAL_SCAN_PROGRESS)
@@ -137,7 +125,7 @@ const ScanUploader = () => {
         await yieldToBrowser()
 
         const scanResult = await scanAssemblyInWorker(
-          resolvedUpload.fileBytes,
+          resolvedUpload.source,
           resolvedUpload.fileName,
           (scanProgress: ScanProgress) => {
             const nextProgress = combineOverallProgress(index, resolvedUploads.length, scanProgress.percentage)
@@ -167,7 +155,8 @@ const ScanUploader = () => {
       setReviewFile(selectedFile)
       setReviewOpen(false)
       setAttestationFile(resolvedUploads.length === 1
-        ? new File([toFileBlobPart(resolvedUploads[0].fileBytes)], resolvedUploads[0].fileName, {
+        // Wrapping the Blob references its data instead of copying the bytes.
+        ? new File([resolvedUploads[0].source], resolvedUploads[0].fileName, {
           type: "application/octet-stream",
           lastModified: selectedFile.lastModified,
         })
@@ -179,7 +168,14 @@ const ScanUploader = () => {
     } catch (err) {
       console.error("Scan error:", err)
       setError(err instanceof Error ? err.message : "Failed to scan file. Please try again.")
-      setErrorKind(isScannerUnavailableError(err) ? "scanner-unavailable" : "scan")
+      if (err instanceof BrowserMemoryError) {
+        // The file is within the cap but too big for this browser; private review can still take it.
+        setErrorKind("file-size")
+        setReviewFile(selectedFile)
+        setReviewOpen(false)
+      } else {
+        setErrorKind(isScannerUnavailableError(err) ? "scanner-unavailable" : "scan")
+      }
       setStatus("error")
       setCurrentScanName(null)
       setScanPhase(null)
@@ -289,7 +285,7 @@ const ScanUploader = () => {
                     or click to browse for a .dll, .exe, .netmodule, or .zip
                   </p>
                   <p className="text-xs text-gray-400 dark:text-gray-500">
-                    Maximum file size: 100MB
+                    Maximum file size: {MAX_UPLOAD_LABEL}
                   </p>
                 </div>
               </div>
@@ -415,9 +411,21 @@ const ScanUploader = () => {
                     Reload Page
                   </Button>
                 ) : (
-                  <Button variant="outline" onClick={resetScan}>
-                    Try Again
-                  </Button>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button variant="outline" onClick={resetScan}>
+                      Try Again
+                    </Button>
+                    {errorKind === "file-size" && reviewFile && (
+                      <Button variant="outline" aria-expanded={reviewOpen} aria-controls="scan-size-private-review" onClick={() => setReviewOpen(!reviewOpen)}>
+                        {reviewOpen ? "Hide review form" : "Submit for private review"}
+                      </Button>
+                    )}
+                  </div>
+                )}
+                {errorKind === "file-size" && reviewFile && (
+                  <div id="scan-size-private-review" hidden={!reviewOpen} className="mt-6 w-full max-w-xl text-left">
+                    <PrivateReviewForm selectedFile={reviewFile} initialKind="unsure" />
+                  </div>
                 )}
               </div>
             </CardContent>

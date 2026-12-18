@@ -3,6 +3,7 @@ import * as wasmCore from "@mlvscan/wasm-core"
 import type { ScanResult } from "@/types/mlvscan"
 import type { ScanProgress } from "@/lib/scanner"
 import { assertRealScanResult, scannerInitOptions } from "@/lib/scanner-guard"
+import { browserMemoryMessage, isAllocationFailure, readBlobBytes } from "@/lib/blob-bytes"
 
 type WasmCoreWithProgress = typeof wasmCore & {
   scanAssemblyWithProgress?: (
@@ -17,7 +18,8 @@ const wasmScanner = wasmCore as WasmCoreWithProgress
 type ScanWorkerRequest = {
   id: string
   baseUrl: string
-  fileBytes: Uint8Array
+  /** The file to scan; read here so the page thread never holds a second copy. */
+  source: Blob
   fileName: string
 }
 
@@ -52,9 +54,10 @@ self.onmessage = async (event: MessageEvent<ScanWorkerRequest>) => {
 
   try {
     await ensureScanner(request.baseUrl)
+    const fileBytes = await readBlobBytes(request.source)
     const result = wasmScanner.scanAssemblyWithProgress
       ? await wasmScanner.scanAssemblyWithProgress(
-        request.fileBytes,
+        fileBytes,
         request.fileName,
         (progress) => {
           self.postMessage({
@@ -64,7 +67,7 @@ self.onmessage = async (event: MessageEvent<ScanWorkerRequest>) => {
           } satisfies ScanWorkerResponse)
         }
       )
-      : await wasmCore.scanAssembly(request.fileBytes, request.fileName) as ScanResult
+      : await wasmCore.scanAssembly(fileBytes, request.fileName) as ScanResult
 
     self.postMessage({
       id: request.id,
@@ -77,7 +80,9 @@ self.onmessage = async (event: MessageEvent<ScanWorkerRequest>) => {
       id: request.id,
       type: "error",
       ok: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: isAllocationFailure(error)
+        ? browserMemoryMessage
+        : error instanceof Error ? error.message : String(error),
     } satisfies ScanWorkerResponse)
   }
 }
