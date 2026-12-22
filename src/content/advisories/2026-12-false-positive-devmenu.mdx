@@ -1,0 +1,137 @@
+export default function DevMenuFalsePositiveContent() {
+  return (
+    <>
+      <p className="text-lg text-gray-300 mb-6">
+        The hidden command leads to a script that waits for the game to close and starts it again through Steam. DevMenu is still marked <strong>Suspicious</strong>, because hidden, encoded PowerShell is worth a warning, but the block recommendation was a false positive.
+      </p>
+
+      <hr className="border-gray-800 my-8" />
+
+      <h2 id="technical-details" className="text-2xl font-bold text-white mb-4">Technical Details</h2>
+      <p className="text-gray-300 mb-4">
+        A mod can&apos;t relaunch the game after the game has closed, so DevMenu hands that job to a separate process. Its <code>RestartGame</code> method does the following:
+      </p>
+      <ol className="list-decimal pl-6 space-y-2 text-gray-300 mb-6">
+        <li>Writes a script named <code>DevMenu_Restart.ps1</code> to the loader&apos;s UserData folder.</li>
+        <li>Starts <code>powershell.exe</code> with a hidden window and a Base64-encoded command.</li>
+        <li>Uses that command to start a second PowerShell process, which runs the script after the game exits.</li>
+      </ol>
+
+      <h3 className="text-lg font-semibold text-white mb-3">The Restart Script</h3>
+      <p className="text-gray-300 mb-4">
+        This is the script MLVScan recovers from the DLL. Line breaks were added for readability, and values in angle brackets are only known when the mod runs.
+      </p>
+      <pre className="bg-gray-950 border border-gray-800 rounded-lg p-4 overflow-x-auto mb-6">
+        <code className="text-sm text-gray-300">
+{`$l='<log path>'
+Wait-Process -Id <current process ID> -ErrorAction SilentlyContinue
+Add-Content $l ((Get-Date -Format s)+' game closed')
+Get-ChildItem -LiteralPath '<directory>' -Filter *.delete -ErrorAction SilentlyContinue |
+  Remove-Item -Force -ErrorAction SilentlyContinue
+Start-Sleep -Seconds 5
+Start-Process 'steam://run/3164500'
+Add-Content $l ((Get-Date -Format s)+' launch 1')
+Start-Sleep -Seconds 60
+if (-not (Get-Process -Name 'Schedule I' -ErrorAction SilentlyContinue)) {
+  Start-Process 'steam://run/3164500'
+  Add-Content $l ((Get-Date -Format s)+' launch 2 (the game was not running)')
+} else {
+  Add-Content $l ((Get-Date -Format s)+' the game is running')
+}`}
+        </code>
+      </pre>
+      <p className="text-gray-300 mb-6">
+        It waits for the game to close, removes leftover <code>.delete</code> files from one folder, and opens Schedule I through Steam. If the game isn&apos;t running a minute later, it tries once more. The script doesn&apos;t download anything, and the only thing it launches is the game&apos;s Steam link.
+      </p>
+
+      <hr className="border-gray-800 my-8" />
+
+      <h2 id="detection" className="text-2xl font-bold text-white mb-4">Why It Was Flagged</h2>
+      <p className="text-gray-300 mb-4">
+        Malware often uses hidden windows and encoded PowerShell to conceal what it runs. MLVScan.Core 1.9.0 saw both here, but it couldn&apos;t recover the encoded command or connect it to the script DevMenu had written. This is what it reported for the restart button:
+      </p>
+      <pre className="bg-gray-950 border border-gray-800 rounded-lg p-4 overflow-x-auto mb-6">
+        <code className="text-sm text-gray-300">
+{`ProcessStartRule (Critical) at DevMenu.Mod.RestartGame:270
+Target: <dynamic via Dup>
+Arguments: -NoProfile -WindowStyle Hidden -EncodedCommand <dynamic via ToBase64String>`}
+        </code>
+      </pre>
+      <p className="text-gray-300 mb-6">
+        Without the script, MLVScan couldn&apos;t tell this restart button apart from a hidden launcher for something harmful, so it recommended blocking the mod.
+      </p>
+
+      <hr className="border-gray-800 my-8" />
+
+      <h2 id="resolution" className="text-2xl font-bold text-white mb-4">What Changed</h2>
+      <p className="text-gray-300 mb-4">
+        We didn&apos;t add DevMenu to an allowlist or start ignoring hidden PowerShell. MLVScan.Core 1.9.1 looks further into what the command does:
+      </p>
+      <ul className="list-disc pl-6 space-y-2 text-gray-300 mb-6">
+        <li><strong>It recovers the command.</strong> The decoded command and the script now appear in the report, so you can read them yourself.</li>
+        <li><strong>It connects the script to the launch.</strong> The file being run has to be the same one the mod just wrote.</li>
+        <li><strong>It checks the whole script.</strong> Only a short list of restart steps is accepted: waiting for the current game process, logging, limited <code>.delete</code> cleanup, and opening a fixed Steam app link. Anything else keeps the block recommendation.</li>
+      </ul>
+
+      <h3 className="text-lg font-semibold text-white mb-3">Results</h3>
+      <p className="text-gray-300 mb-4">
+        We scanned the same two DevMenu builds with each version:
+      </p>
+      <ul className="list-disc pl-6 space-y-2 text-gray-300 mb-6">
+        <li><strong>MLVScan.Core 1.9.0:</strong> Suspicious, block recommended</li>
+        <li><strong>MLVScan.Core 1.9.1:</strong> Suspicious, block not recommended</li>
+        <li><strong>MLVScan.Core 1.11.2:</strong> Suspicious, block not recommended</li>
+      </ul>
+
+      <h3 className="text-lg font-semibold text-white mb-3">Checking That Real Threats Are Still Caught</h3>
+      <p className="text-gray-300 mb-4">
+        We also changed copies of DevMenu to see whether something harmful could hide behind the restart script. Each of these copies still gets a block recommendation:
+      </p>
+      <ul className="list-disc pl-6 space-y-2 text-gray-300 mb-6">
+        <li>A script that also downloads and runs code</li>
+        <li>A launcher command that also starts another program</li>
+        <li>A script that opens an executable instead of the Steam link</li>
+        <li>A cleanup step that deletes every file, including those in subfolders</li>
+      </ul>
+      <p className="text-gray-300 mb-6">
+        These copies were only scanned, never run. They are now part of the MLVScan.Core tests.
+      </p>
+
+      <hr className="border-gray-800 my-8" />
+
+      <h2 id="recommendations" className="text-2xl font-bold text-white mb-4">Recommendations</h2>
+      <h3 className="text-lg font-semibold text-white mb-3">For Users</h3>
+      <ul className="list-disc pl-6 space-y-2 text-gray-300 mb-6">
+        <li>Update to MLVScan 2.1.7 or later, which includes this fix.</li>
+        <li>Expect a Suspicious warning for DevMenu. If MLVScan still recommends blocking your copy, don&apos;t assume it&apos;s this false positive. Download the mod again from its official page and report the result to us.</li>
+      </ul>
+      <h3 className="text-lg font-semibold text-white mb-3">For Mod Developers</h3>
+      <ul className="list-disc pl-6 space-y-2 text-gray-300 mb-6">
+        <li>Avoid hidden windows and encoded commands where you can. They make a harmless feature hard to tell apart from malware.</li>
+        <li>This fix covers one specific kind of restart script. A restart feature written differently may still get a block recommendation.</li>
+      </ul>
+      <p className="text-gray-400 text-sm mb-6">
+        This advisory covers DevMenu&apos;s restart feature in the builds we scanned. It isn&apos;t a guarantee about every version of the mod.
+      </p>
+
+      <hr className="border-gray-800 my-8" />
+
+      <h2 id="timeline" className="text-2xl font-bold text-white mb-4">Timeline</h2>
+      <ul className="list-disc pl-6 space-y-2 text-gray-300 mb-6">
+        <li><strong>October 28, 2026:</strong> Fix released in MLVScan.Core 1.9.1 and MLVScan 2.1.7</li>
+        <li><strong>October 31, 2026:</strong> Website scanner updated to MLVScan.Core 1.9.2, which includes the fix</li>
+        <li><strong>December 22, 2026:</strong> Both DevMenu builds rescanned and this advisory published</li>
+      </ul>
+
+      <hr className="border-gray-800 my-8" />
+
+      <h2 id="references" className="text-2xl font-bold text-white mb-4">References</h2>
+      <ul className="list-disc pl-6 space-y-2 text-gray-300">
+        <li><a href="https://github.com/ifBars/MLVScan.Core/releases/tag/v1.9.1" className="text-teal-400 hover:text-teal-300 underline" target="_blank" rel="noopener noreferrer">MLVScan.Core 1.9.1 release notes</a></li>
+        <li><a href="https://github.com/ifBars/MLVScan.Core/commit/d511e13" className="text-teal-400 hover:text-teal-300 underline" target="_blank" rel="noopener noreferrer">The code change</a> (commit <code>d511e13</code>)</li>
+        <li><a href="https://github.com/ifBars/MLVScan.Core/blob/v1.9.1/MLVScan.Core.Tests/Integration/RestartScriptScanTests.cs" className="text-teal-400 hover:text-teal-300 underline" target="_blank" rel="noopener noreferrer">DevMenu tests</a>, including the modified copies</li>
+        <li><a href="/blog/why-a-suspicious-api-is-not-a-verdict" className="text-teal-400 hover:text-teal-300 underline">Why a suspicious API is not a verdict</a></li>
+      </ul>
+    </>
+  )
+}

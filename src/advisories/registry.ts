@@ -3,6 +3,17 @@ import type { AdvisoryMeta } from './types'
 
 const advisories: AdvisoryMeta[] = [
   {
+    id: 'false-positive-devmenu-2026',
+    title: 'False Positive: DevMenu Restart Script',
+    slug: '2026-12-false-positive-devmenu',
+    type: 'false-positive',
+    publishedDate: '2026-12-22',
+    affectedVersions: ['MLVScan.Core 1.9.0'],
+    description: 'MLVScan recommended blocking the Schedule I mod DevMenu because its restart button uses hidden, encoded PowerShell. MLVScan.Core 1.9.1 checks the script behind it and no longer recommends a block.',
+    contentPath: '2026-12-false-positive-devmenu.mdx',
+    keywords: ['false-positive', 'devmenu', 'schedule-i', 'powershell', 'encoded-command', 'restart-script', 'process-start', 'steam'],
+  },
+  {
     id: 'malware-krobus-courier-2026',
     title: 'Malware Analysis: Malicious Krobus Courier Package',
     slug: '2026-09-malware-krobus-courier',
