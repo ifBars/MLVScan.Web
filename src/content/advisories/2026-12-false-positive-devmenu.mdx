@@ -2,7 +2,7 @@ export default function DevMenuFalsePositiveContent() {
   return (
     <>
       <p className="text-lg text-gray-300 mb-6">
-        MLVScan recommended blocking DevMenu, a Schedule I mod, because its restart button runs an encoded PowerShell command in a hidden window. The command leads to a script that waits for the game to close and starts it again through Steam. MLVScan.Core 1.9.1 can recover and check that script, so it no longer recommends blocking DevMenu. The mod is still marked <strong>Suspicious</strong>, because hidden, encoded PowerShell is worth a warning.
+        The hidden command leads to a script that waits for the game to close and starts it again through Steam. DevMenu is still marked <strong>Suspicious</strong>, because hidden, encoded PowerShell is worth a warning, but the block recommendation was a false positive.
       </p>
 
       <hr className="border-gray-800 my-8" />
