@@ -25,25 +25,23 @@ export default function RuntimeWhitelistingContent() {
       </ol>
 
       <p className="text-gray-300 mb-6">
-        MLVScan also merges a small built-in whitelist for known-safe false positives. Keep your own
-        additions narrow and exact instead of copying broad shared allow lists between communities.
+        The whitelist starts empty and only contains hashes you add. Keep your additions narrow and exact
+        instead of copying broad shared allow lists between communities.
       </p>
 
       <h2 id="config-example">Config Example</h2>
       <p className="text-gray-300 mb-4">
-        The whitelist keys are the same for MelonLoader and BepInEx. Use the loader-specific config
-        file location, then add the verified hash to <code>WhitelistedHashes</code>.
+        Both loaders use the <code>WhitelistedHashes</code> key, but the section and list format differ.
       </p>
+      <h3 className="text-white font-semibold mb-2">MelonLoader</h3>
+      <p className="text-gray-300 mb-3">File: <code>UserData/MelonPreferences.cfg</code></p>
       <CodeBlock language="ini" className="mb-6">{`[MLVScan]
-EnableAutoScan = true
-EnableAutoDisable = true
-EnableScanCache = true
-BlockKnownThreats = true
-BlockSuspicious = true
-BlockIncompleteScans = false
-WhitelistedHashes = ["<verified SHA256 hash>"]
-DumpFullIlReports = false
-EnableReportUpload = false`}</CodeBlock>
+WhitelistedHashes = ["<first SHA256 hash>", "<second SHA256 hash>"]`}</CodeBlock>
+
+      <h3 className="text-white font-semibold mb-2">BepInEx</h3>
+      <p className="text-gray-300 mb-3">File: <code>BepInEx/config/MLVScan.cfg</code></p>
+      <CodeBlock language="ini" className="mb-6">{`[Allowlist]
+WhitelistedHashes = <first SHA256 hash>, <second SHA256 hash>`}</CodeBlock>
 
       <h2 id="manual-hash">Manual Hash Check</h2>
       <CodeBlock language="powershell" className="mb-6">{`Get-FileHash -Algorithm SHA256 "path\\to\\mod.dll"`}</CodeBlock>

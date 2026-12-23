@@ -57,8 +57,9 @@ export async function scanFile(file: File) {
   const fileBytes = new Uint8Array(arrayBuffer)
   const result = await scanAssembly(fileBytes, file.name)
 
-  // Schema v1.4.0 examples
+  // Schema v1.5.0 examples
   console.log(result.disposition?.classification)
+  console.log(result.analysisCompleteness.status)
   console.log(result.findings[0]?.riskScore)
   console.log(result.dataFlows?.[0]?.callDepth)
 

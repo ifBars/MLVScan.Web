@@ -47,14 +47,20 @@ EnableReportUpload = false`}</CodeBlock>
         <div className="p-4 bg-gray-900/40 border border-gray-700 rounded-lg">
           <h3 className="text-white font-semibold mb-2">BepInEx</h3>
           <p className="text-sm text-gray-400 mb-2">File: <code>BepInEx/config/MLVScan.cfg</code></p>
-          <CodeBlock language="ini">{`[MLVScan]
+          <CodeBlock language="ini">{`[General]
 EnableAutoScan = true
 EnableAutoDisable = true
 EnableScanCache = true
+
+[Blocking]
 BlockKnownThreats = true
 BlockSuspicious = true
 BlockIncompleteScans = false
-WhitelistedHashes = []
+
+[Allowlist]
+WhitelistedHashes =
+
+[Reports]
 DumpFullIlReports = false
 EnableReportUpload = false`}</CodeBlock>
         </div>
@@ -66,7 +72,7 @@ EnableReportUpload = false`}</CodeBlock>
         <li><code>EnableAutoDisable</code> allows MLVScan to block based on the active policy.</li>
         <li><code>EnableScanCache</code> reuses authenticated scan results for unchanged files.</li>
         <li><code>BlockKnownThreats</code> blocks known threat families and exact malicious sample matches.</li>
-        <li><code>BlockSuspicious</code> blocks correlated suspicious behavior that may still be a false positive.</li>
+        <li><code>BlockSuspicious</code> blocks correlated suspicious behavior when Core recommends blocking. It may still be a false positive. Results that are only advisory, such as verified restart scripts, are reported without disabling the mod.</li>
         <li><code>BlockIncompleteScans</code> controls whether incomplete scans are blocked or left as manual review.</li>
         <li><code>WhitelistedHashes</code> skips exact SHA256 matches you have verified.</li>
         <li><code>DumpFullIlReports</code> writes the full IL dump next to the report in MelonLoader when analysis is complete.</li>
@@ -75,9 +81,9 @@ EnableReportUpload = false`}</CodeBlock>
 
       <h2 id="scan-limit">Scan Limit</h2>
       <p className="text-gray-300 mb-6">
-        The runtime currently uses a <code>256 MB</code> in-memory scan limit for full IL analysis. Files
-        above that limit are still hashed and checked for exact known-malicious sample matches, but they
-        are reported as manual-review required unless you turn on <code>BlockIncompleteScans</code>.
+        Since MLVScan 2.2.0, local scans have no file-size cutoff. Internal analysis limits still apply. A
+        file that reaches one is reported as manual review required, and it is only blocked if you turn on{" "}
+        <code>BlockIncompleteScans</code>. Optional report uploads have a separate 64 MiB limit.
       </p>
 
       <h2 id="next-steps">Next Steps</h2>

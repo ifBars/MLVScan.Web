@@ -179,8 +179,10 @@ Examples include:
 
 When this happens:
 
-- `Disposition.BlockingRecommended` is `true`.
+- `Disposition.BlockingRecommended` is normally `true`. It is `false` when the only suspicious behavior is a verified restart script (Core 1.9.1 and later). The finding stays visible for review.
 - `Disposition.RelatedFindingIds` identifies the findings that should be shown by default.
+
+Use `BlockingRecommended`, not the classification alone, to decide whether to block.
 
 ### `ManualReviewRequired`
 
@@ -204,6 +206,17 @@ When this happens:
 
 - `Disposition.BlockingRecommended` is `false`.
 - Findings usually remain available as advanced diagnostics instead of the default verdict evidence.
+
+### `NotApplicable`
+
+`NotApplicable` means the file is not managed .NET code, such as a native PE file or a macOS AppleDouble sidecar. Added in Core 1.11.0 (schema 1.5.0).
+
+When this happens:
+
+- `AnalysisCompleteness.Status` is `NotApplicable`, and `AnalysisCompleteness.Reasons` says why.
+- There are no findings, `AnalysisCompleteness.ReviewRecommended` is `false`, and `Disposition.BlockingRecommended` is `false`.
+
+Do not show this as clean. Core has not analyzed what the file does. An exact match with a known malicious sample is still reported as `KnownThreat`.
 
 ## How Finding Visibility Works
 

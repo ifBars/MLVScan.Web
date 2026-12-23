@@ -28,6 +28,8 @@ Analysis completeness explains whether Core inspected enough of the input to tru
 
 When analysis is incomplete and no stronger suspicious or known-threat verdict exists, the disposition becomes `ManualReviewRequired` instead of `Clean`.
 
+Some inputs are outside managed analysis altogether, such as native PE files and macOS AppleDouble sidecars. Their status is `NotApplicable`, with no findings and no manual-review recommendation. Malformed PE files, unreadable CLR metadata, and interrupted scans are still incomplete and still ask for review.
+
 ### `ThreatDispositionResult`
 
 The disposition is the final product verdict for a file. The important classifications are:
@@ -36,6 +38,11 @@ The disposition is the final product verdict for a file. The important classific
 - `Suspicious`
 - `ManualReviewRequired`
 - `Clean`
+- `NotApplicable`
+
+`NotApplicable` is not a clean verdict. Core has not analyzed what the file does. Exact known-threat matches take priority over it.
+
+`BlockingRecommended` is separate from the classification. A `Suspicious` result normally recommends blocking, but a verified restart script can be `Suspicious` without a blocking recommendation.
 
 The disposition can also reference a primary family and the retained findings that support the verdict.
 
