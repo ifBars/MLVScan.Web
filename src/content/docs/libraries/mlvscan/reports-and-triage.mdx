@@ -36,9 +36,10 @@ export default function RuntimeReportsAndTriageContent() {
       <h2 id="disposition-triage">Outcome Triage</h2>
       <ul className="list-disc list-inside space-y-2 text-gray-300 mb-6">
         <li><strong className="text-white">KnownThreat:</strong> the mod matched a known malware family or exact malicious sample and should be treated as likely malware.</li>
-        <li><strong className="text-white">Suspicious:</strong> the mod triggered correlated suspicious behavior and was blocked as a precaution, but it may still be a false positive.</li>
+        <li><strong className="text-white">Suspicious:</strong> the mod triggered correlated suspicious behavior. It is blocked as a precaution when Core recommends blocking and both <code>EnableAutoDisable</code> and <code>BlockSuspicious</code> are on, but it may still be a false positive. If the report says blocking is not recommended, the mod was left enabled for you to review.</li>
         <li><strong className="text-white">Manual review required:</strong> the loader could not complete full IL analysis. MLVScan still ran SHA256 and exact known-malicious sample checks, but the file needs human review. It is only auto-blocked if <code>BlockIncompleteScans</code> is enabled.</li>
         <li><strong className="text-white">Clean:</strong> no retained malicious verdict was produced. Advanced diagnostics may still exist in the report for deeper review.</li>
+        <li><strong className="text-white">Not applicable:</strong> the file is a native DLL or a macOS AppleDouble sidecar, so MLVScan did not analyze what it does. It is noted in the log and is not blocked, but this is not a clean verdict. Exact known-malicious sample checks still apply.</li>
       </ul>
 
       <h2 id="sample-output">Sample Output</h2>

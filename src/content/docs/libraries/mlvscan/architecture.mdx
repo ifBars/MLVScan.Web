@@ -31,7 +31,7 @@ export default function RuntimeArchitectureContent() {
       <h2 id="blocking-model">Blocking Model</h2>
       <ul className="list-disc list-inside space-y-2 text-gray-300 mb-6">
         <li><code>BlockKnownThreats</code> covers exact malicious sample matches and known malware-family matches.</li>
-        <li><code>BlockSuspicious</code> covers correlated suspicious behavior that may still be benign.</li>
+        <li><code>BlockSuspicious</code> covers correlated suspicious behavior that may still be benign, and only when Core recommends blocking. Advisory results are reported without disabling the mod.</li>
         <li><code>BlockIncompleteScans</code> covers files that require manual review because full analysis did not complete.</li>
         <li><code>EnableAutoDisable</code> is the master switch that allows the runtime to enforce the active policy.</li>
       </ul>
