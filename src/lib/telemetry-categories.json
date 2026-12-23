@@ -44,6 +44,7 @@
     "family-remote-script-pipe-shell-v1",
     "family-remote-text-shell-exec-v1",
     "family-resource-shell32-tempcmd-v2",
+    "family-scheduled-task-system-stager-v1",
     "family-webdownload-stage-exec-v3"
   ],
   "patterns": [

@@ -3,6 +3,17 @@ import type { AdvisoryMeta } from './types'
 
 const advisories: AdvisoryMeta[] = [
   {
+    id: 'malware-legacymic-cosmos-pull-mod-2026',
+    title: 'Malware Analysis: Malicious LegacyMic and CosmosPrivatePullMod Files',
+    slug: '2026-12-malware-legacymic-cosmos-pull-mod',
+    type: 'malware-analysis',
+    familyId: 'family-scheduled-task-system-stager-v1',
+    publishedDate: '2026-12-22',
+    description: 'Copies of two Gorilla Tag mods, LegacyMic and CosmosPrivatePullMod, hide the same downloader. It fetches a batch file from voidstools[.]online and tries to run it as SYSTEM through a hidden scheduled task.',
+    contentPath: '2026-12-malware-legacymic-cosmos-pull-mod.mdx',
+    keywords: ['malware', 'gorilla-tag', 'bepinex', 'legacymic', 'cosmosprivatepullmod', 'cosmos-private-pull-mod', 'voidstools.online', 'scheduled-task', 'schtasks', 'system', 'embedded-dll', 'fake-harmony', 'download-and-execute'],
+  },
+  {
     id: 'false-positive-devmenu-2026',
     title: 'False Positive: DevMenu Restart Script',
     slug: '2026-12-false-positive-devmenu',

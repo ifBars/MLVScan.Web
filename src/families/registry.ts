@@ -38,6 +38,18 @@ const families: ThreatFamilyMeta[] = [
     behaviorTags: ['stardew-valley', 'smapi', 'remote-text', 'dynamic-command', 'powershell', 'hidden-execution', 'command-and-control'],
   },
   {
+    id: 'family-scheduled-task-system-stager-v1',
+    slug: 'scheduled-task-system-stager-v1',
+    title: 'SYSTEM Scheduled Task Payload Stager',
+    summary:
+      'Observed in malicious Gorilla Tag mods that download a batch file and use a hidden command to run it as SYSTEM through a Windows scheduled task.',
+    contentPath: 'scheduled-task-system-stager-v1.mdx',
+    aliases: ['hidden schtasks SYSTEM downloader'],
+    sampleNames: ['LegacyMic.dll', 'CosmosPrivatePullMod.dll'],
+    advisorySlugs: ['2026-12-malware-legacymic-cosmos-pull-mod'],
+    behaviorTags: ['gorilla-tag', 'bepinex', 'web-download', 'scheduled-task', 'schtasks', 'system-account', 'embedded-dll', 'hidden-execution'],
+  },
+  {
     id: 'family-resource-shell32-tempcmd-v2',
     slug: 'resource-shell32-tempcmd-v2',
     title: 'Embedded Resource Temp CMD Dropper',

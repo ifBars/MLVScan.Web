@@ -35,6 +35,7 @@ describe("threat family registry", () => {
       "family-pawns-app-dropper-v1",
       "family-blockchain-java-stager-v1",
       "family-remote-text-shell-exec-v1",
+      "family-scheduled-task-system-stager-v1",
       "family-resource-shell32-tempcmd-v2",
       "family-powershell-iwr-dlbat-v1",
       "family-webdownload-stage-exec-v3",

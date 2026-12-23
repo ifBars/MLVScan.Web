@@ -1,0 +1,38 @@
+export default function ScheduledTaskSystemStagerFamilyContent() {
+  return (
+    <>
+      <h2>Behavior Pattern</h2>
+      <p>
+        This family downloads a payload, then uses a hidden command to register a Windows scheduled task
+        that runs under the SYSTEM account. If the game has administrator rights, the payload gains
+        more control than the user who started the game.
+      </p>
+
+      <h2>Why It Clusters Cleanly</h2>
+      <ul>
+        <li>The mod downloads a script or executable from a suspicious source</li>
+        <li>It registers a scheduled task through <code>schtasks</code> or <code>Register-ScheduledTask</code></li>
+        <li>The task runs as SYSTEM rather than as the current user</li>
+        <li>The registration command is started with hidden-window settings</li>
+      </ul>
+      <p>
+        All of these are required. An ordinary scheduled task, or a SYSTEM task without a suspicious
+        payload download, does not match.
+      </p>
+
+      <h2>Observed Variants</h2>
+      <p>
+        <code>LegacyMic.dll</code> and <code>CosmosPrivatePullMod.dll</code>, both for Gorilla Tag, embed the
+        same downloader DLL disguised as Harmony. It saves a remote batch file in a Steam folder and runs it
+        through a task named <code>SystemCheckUpdate</code>. If that fails, it uses a hidden command prompt.
+      </p>
+
+      <h2>Key Signals In MLVScan</h2>
+      <ul>
+        <li><code>DataInfiltrationRule</code> for the remote payload download</li>
+        <li><code>ProcessStartRule</code> for the hidden scheduled task command</li>
+        <li><code>AssemblyDynamicLoadRule</code> as supporting evidence when the downloader is an embedded DLL</li>
+      </ul>
+    </>
+  )
+}
