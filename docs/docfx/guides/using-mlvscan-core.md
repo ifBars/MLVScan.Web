@@ -179,7 +179,7 @@ Examples include:
 
 When this happens:
 
-- `Disposition.BlockingRecommended` is normally `true`. It is `false` when the only suspicious behavior is a verified restart script (Core 1.9.1 and later). The finding stays visible for review.
+- `Disposition.BlockingRecommended` is normally `true`. It is `false` when analysis is complete and the only suspicious behavior is a verified restart script (Core 1.9.1 and later). The finding stays visible for review.
 - `Disposition.RelatedFindingIds` identifies the findings that should be shown by default.
 
 Use `BlockingRecommended`, not the classification alone, to decide whether to block.
@@ -209,7 +209,7 @@ When this happens:
 
 ### `NotApplicable`
 
-`NotApplicable` means the file is not managed .NET code, such as a native PE file or a macOS AppleDouble sidecar. Added in Core 1.11.0 (schema 1.5.0).
+`NotApplicable` means the file is a native PE file or a macOS AppleDouble sidecar, so managed analysis does not apply. Added in Core 1.11.0 (schema 1.5.0). Other unreadable or unsupported files produce `ManualReviewRequired`.
 
 When this happens:
 

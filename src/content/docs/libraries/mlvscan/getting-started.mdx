@@ -82,8 +82,9 @@ EnableReportUpload = false`}</CodeBlock>
       <h2 id="scan-limit">Scan Limit</h2>
       <p className="text-gray-300 mb-6">
         Since MLVScan 2.2.0, local scans have no file-size cutoff. Internal analysis limits still apply. A
-        file that reaches one is reported as manual review required, and it is only blocked if you turn on{" "}
-        <code>BlockIncompleteScans</code>. Optional report uploads have a separate 64 MiB limit.
+        file that reaches one is reported as manual review required if nothing suspicious was found, and that
+        result is only blocked if you turn on <code>BlockIncompleteScans</code>. If suspicious behavior was
+        found before the limit, <code>BlockSuspicious</code> still applies. Optional report uploads have a separate 64 MiB limit.
       </p>
 
       <h2 id="next-steps">Next Steps</h2>

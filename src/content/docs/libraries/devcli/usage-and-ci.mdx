@@ -22,7 +22,7 @@ mlvscan MyMod.dll --scan-mode retry`}</CodeBlock>
       <ul className="list-disc list-inside space-y-2 text-gray-300 mb-6">
         <li><code>--scan-mode retry</code> runs a deeper pass only when the first scan reaches an analysis limit. <code>--scan-mode deep</code> uses the larger limits from the start. Both can take longer.</li>
         <li>The <code>Suspicious</code> threshold also fails on advisory results where <code>blockingRecommended</code> is <code>false</code>, and on incomplete scans that need manual review. Read <code>disposition</code> from <code>--format schema</code> if your pipeline should treat those differently.</li>
-        <li>Files that are not managed .NET code return <code>NotApplicable</code> and exit with <code>0</code>, whatever threshold you set. That is not a clean verdict.</li>
+        <li>Native PE files, such as native DLLs, and macOS AppleDouble sidecars return <code>NotApplicable</code> and exit with <code>0</code>, whatever threshold you set. That is not a clean verdict. Other unsupported files are treated as incomplete scans.</li>
       </ul>
 
       <h2 id="msbuild">MSBuild Hook</h2>
